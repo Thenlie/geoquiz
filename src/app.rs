@@ -19,6 +19,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const GREEN: Color = Color::Rgb(98, 200, 130);
 const RED: Color = Color::Rgb(226, 96, 88);
 const DIM: Color = Color::Rgb(128, 136, 152);
+const SLOT: Color = Color::Rgb(70, 76, 90);
+const BLANK_SLOT: &str = "____________";
 
 #[derive(PartialEq, Eq)]
 enum View {
@@ -307,9 +309,10 @@ impl App {
 
     /// Draw the text UI. Returns the area reserved for the map.
     fn draw(&self, frame: &mut Frame) -> Rect {
-        let [header, body, input, help] = Layout::vertical([
+        let [header, body, input, help, legend] = Layout::vertical([
             Constraint::Length(1),
             Constraint::Min(1),
+            Constraint::Length(1),
             Constraint::Length(1),
             Constraint::Length(1),
         ])
@@ -348,11 +351,20 @@ impl App {
         }
 
         let keys = if self.view == View::Map {
-            " Tab list · arrows pan · +/- zoom · 1-9 regions · Esc give up · Ctrl-C quit"
+            " Tab list · arrows pan · +/- zoom · Esc give up · Ctrl-C quit"
         } else {
             " Tab map · Esc give up · Ctrl-C quit"
         };
         frame.render_widget(Paragraph::new(Span::styled(keys, dim)), help);
+        if self.view == View::Map {
+            let regions: Vec<String> = map::REGIONS
+                .iter()
+                .enumerate()
+                .map(|(i, region)| format!("{} - {}", i + 1, region.name))
+                .collect();
+            let text = format!(" {}", regions.join(" · "));
+            frame.render_widget(Paragraph::new(Span::styled(text, dim)), legend);
+        }
         body
     }
 
@@ -387,8 +399,8 @@ impl App {
         Line::from(spans)
     }
 
-    /// Named countries grouped by region, alphabetical within each region.
-    /// After the game ends, missed countries are listed too, in red.
+    /// Countries grouped by region, alphabetical within each region. Unguessed
+    /// countries are blank slots until the game ends, then shown in red.
     fn draw_list(&self, frame: &mut Frame, area: Rect) {
         let game = &self.game;
         let mut lines: Vec<Line> = Vec::new();
@@ -408,6 +420,9 @@ impl App {
                     lines.push(Line::styled(name, Style::new().fg(GREEN)));
                 } else if game.is_over() {
                     lines.push(Line::styled(name, Style::new().fg(RED)));
+                } else {
+                    // Same length for every slot, so it gives no hint.
+                    lines.push(Line::styled(BLANK_SLOT, Style::new().fg(SLOT)));
                 }
             }
             lines.push(Line::raw(""));

@@ -214,3 +214,26 @@ created: 2026-12-23
 effort: s
 ---
 Kitty graphics output only checked through escape-sequence log and PNG snapshots, never seen in a real kitty-protocol terminal. Check: image placement, flicker on pan/zoom, retina sharpness, list toggle clears image, resize.
+
+---
+id: list-view-shows-blank-slots-for
+title: List view shows blank slots for unguessed countries
+priority: 2
+status: done
+tags: [ui]
+created: 2026-12-23
+completed: 2026-12-23
+effort: s
+---
+
+---
+id: show-region-key-legend
+title: Show region key legend
+priority: 2
+status: done
+tags: [ui]
+created: 2026-12-23
+completed: 2026-12-23
+effort: s
+---
+Help area lists each key with its region, e.g. '5 - North America', instead of '1-9 regions'.
