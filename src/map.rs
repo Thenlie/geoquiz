@@ -126,14 +126,20 @@ pub struct Region {
 pub const REGIONS: [Region; 9] = [
     Region { name: "World", west: -180.0, south: -58.0, east: 180.0, north: 84.0 },
     Region { name: "Europe", west: -25.0, south: 34.0, east: 45.0, north: 72.0 },
-    Region { name: "Africa", west: -20.0, south: -36.0, east: 53.0, north: 38.0 },
+    Region { name: "Africa", west: -27.0, south: -36.0, east: 60.0, north: 38.0 },
     Region { name: "Asia", west: 25.0, south: -12.0, east: 150.0, north: 56.0 },
     Region { name: "North America", west: -170.0, south: 5.0, east: -50.0, north: 75.0 },
     Region { name: "South America", west: -85.0, south: -57.0, east: -32.0, north: 14.0 },
-    Region { name: "Oceania", west: 110.0, south: -50.0, east: 180.0, north: 12.0 },
+    // Crosses the date line (east of 180) to take in Samoa, Tonga and Kiribati.
+    Region { name: "Oceania", west: 110.0, south: -50.0, east: 215.0, north: 18.0 },
     Region { name: "Caribbean", west: -93.0, south: 6.0, east: -58.0, north: 28.0 },
     Region { name: "Middle East", west: 24.0, south: 11.0, east: 64.0, north: 43.0 },
 ];
+
+/// Index in `REGIONS` of the camera region called `name`.
+pub fn region_index(name: &str) -> Option<usize> {
+    REGIONS.iter().position(|region| region.name == name)
+}
 
 /// Camera: centre in map units plus a zoom factor (1 = whole world fits).
 #[derive(Clone, Copy)]
@@ -183,8 +189,9 @@ impl Viewport {
         self.clamp(map, w, h);
     }
 
-    /// Keep the view inside the world; centre it on any axis where the world
-    /// is smaller than the view.
+    /// Keep the view inside the world vertically and wrap it around the date
+    /// line horizontally; centre it on any axis where the world is smaller
+    /// than the view.
     pub fn clamp(&mut self, map: &MapData, w: usize, h: usize) {
         if w == 0 || h == 0 {
             return; // No room for a map (tiny window); nothing to clamp against.
@@ -196,7 +203,7 @@ impl Viewport {
         self.cx = if half_w * 2.0 >= right - left {
             (left + right) / 2.0
         } else {
-            self.cx.clamp(left + half_w, right - half_w)
+            left + (self.cx - left).rem_euclid(right - left)
         };
         self.cy = if half_h * 2.0 >= bottom - top {
             (top + bottom) / 2.0
@@ -230,28 +237,43 @@ pub fn render(
     let off_x = w as f32 / 2.0 - view.cx * scale;
     let off_y = h as f32 / 2.0 - view.cy * scale;
 
+    // The map wraps around the date line: when the view is narrower than the
+    // world, also draw copies one world-width to each side (in pixels).
+    let world_px = map.world_size().0 * scale;
+    let wraps: &[f32] = if (w as f32) < world_px {
+        &[-world_px, 0.0, world_px]
+    } else {
+        &[0.0]
+    };
+
     // Pass 1: fill an id buffer. 0 = ocean, n = country n-1.
     let mut ids = vec![0u8; w * h];
     let mut rows: Vec<Vec<f32>> = vec![Vec::new(); h];
     for shape in &map.shapes {
-        let min_x = shape.bbox[0] * scale + off_x;
         let min_y = shape.bbox[1] * scale + off_y;
-        let max_x = shape.bbox[2] * scale + off_x;
         let max_y = shape.bbox[3] * scale + off_y;
-        if max_x < 0.0 || max_y < 0.0 || min_x > w as f32 || min_y > h as f32 {
+        if max_y < 0.0 || min_y > h as f32 {
             continue;
         }
-        fill_shape(
-            &mut ids,
-            w,
-            h,
-            shape,
-            scale,
-            off_x,
-            off_y,
-            (shape.country + 1) as u8,
-            &mut rows,
-        );
+        for &wrap in wraps {
+            let off_x = off_x + wrap;
+            let min_x = shape.bbox[0] * scale + off_x;
+            let max_x = shape.bbox[2] * scale + off_x;
+            if max_x < 0.0 || min_x > w as f32 {
+                continue;
+            }
+            fill_shape(
+                &mut ids,
+                w,
+                h,
+                shape,
+                scale,
+                off_x,
+                off_y,
+                (shape.country + 1) as u8,
+                &mut rows,
+            );
+        }
     }
 
     // Pass 2: colour, drawing a border wherever neighbouring ids differ.
@@ -277,13 +299,15 @@ pub fn render(
     let r = options.marker_radius;
     let marker_area = std::f32::consts::PI * r * r;
     for (i, &(lx, ly)) in map.labels.iter().enumerate() {
-        if map.areas[i] * scale * scale >= marker_area * 2.0 {
+        // Countries outside the quiz get no marker; it would only add clutter.
+        if colors[i] == INACTIVE || map.areas[i] * scale * scale >= marker_area * 2.0 {
             continue;
         }
-        let cx = lx * scale + off_x;
         let cy = ly * scale + off_y;
         let color = if colors[i] == HIDDEN { HIDDEN_MARKER } else { colors[i] };
-        draw_marker(&mut rgb, w, h, cx, cy, r, color);
+        for &wrap in wraps {
+            draw_marker(&mut rgb, w, h, lx * scale + off_x + wrap, cy, r, color);
+        }
     }
     rgb
 }

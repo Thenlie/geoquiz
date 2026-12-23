@@ -18,6 +18,9 @@ Usage: geoquiz [options]
 Options:
   --countdown <minutes>  End the game after this many minutes (default: no
                          limit, the clock counts up)
+  --region <name>        Quiz one region only: africa, asia, europe,
+                         north-america, south-america or oceania. The map
+                         opens on that region.
   --list <196|197>       Country list: 197 (default) or 196 (without Palestine)
   --stats                Print best times, most-missed countries and history
   --force                Run even if the terminal does not look like it
@@ -38,7 +41,7 @@ Keys:
 Testing:
   --snapshot <file.png>  Render the map to a PNG and exit. Modifiers:
       --size <WxH>       image size (default 1600x800)
-      --region <1-9>     region to show
+      --view <1-9>       camera region to show (same numbers as the keys)
       --found <codes>    comma-separated country codes to mark found, or all
       --reveal           show unfound countries as missed
 ";
@@ -50,7 +53,10 @@ struct Args {
     force: bool,
     snapshot: Option<String>,
     size: (usize, usize),
-    region: usize,
+    /// Index into `data::REGIONS` for a region quiz.
+    region: Option<usize>,
+    /// Snapshot camera: number key of a region in `map::REGIONS`.
+    view: Option<usize>,
     found: Vec<String>,
     reveal: bool,
 }
@@ -63,7 +69,8 @@ fn parse_args() -> Result<Option<Args>, String> {
         force: false,
         snapshot: None,
         size: (1600, 800),
-        region: 1,
+        region: None,
+        view: None,
         found: Vec::new(),
         reveal: false,
     };
@@ -103,9 +110,19 @@ fn parse_args() -> Result<Option<Args>, String> {
                 };
             }
             "--region" => {
-                args.region = match value()?.parse() {
-                    Ok(n @ 1..=9) => n,
-                    _ => return Err("--region must be 1-9".into()),
+                let wanted = game::normalize(&value()?);
+                let index = data::REGIONS
+                    .iter()
+                    .position(|name| game::normalize(name) == wanted);
+                args.region = Some(index.ok_or(
+                    "--region must be africa, asia, europe, north-america, \
+                     south-america or oceania",
+                )?);
+            }
+            "--view" => {
+                args.view = match value()?.parse() {
+                    Ok(n @ 1..=9) => Some(n),
+                    _ => return Err("--view must be 1-9".into()),
                 }
             }
             "--found" => args.found = value()?.split(',').map(str::to_uppercase).collect(),
@@ -133,7 +150,12 @@ fn snapshot(args: &Args, path: &str, countries: &[data::Country], active: Vec<bo
         game.give_up();
     }
     let (w, h) = args.size;
-    let view = map::Viewport::fit(&map_data, &map::REGIONS[args.region - 1], w, h);
+    let camera = match (args.view, args.region) {
+        (Some(key), _) => key - 1,
+        (None, Some(region)) => map::region_index(data::REGIONS[region]).unwrap_or(0),
+        (None, None) => 0,
+    };
+    let view = map::Viewport::fit(&map_data, &map::REGIONS[camera], w, h);
     let options = map::RenderOptions {
         thick_borders: false,
         marker_radius: 5.2,
@@ -154,7 +176,9 @@ fn run() -> Result<(), String> {
     let countries = data::load();
     let active: Vec<bool> = countries
         .iter()
-        .map(|c| args.list == 197 || c.code != "PSX")
+        .map(|c| {
+            (args.list == 197 || c.code != "PSX") && args.region.is_none_or(|r| c.region == r)
+        })
         .collect();
 
     if let Some(path) = &args.snapshot {
@@ -171,7 +195,7 @@ fn run() -> Result<(), String> {
             .into());
     }
 
-    let mut app = app::App::new(countries, active, args.mode, stats);
+    let mut app = app::App::new(countries, active, args.mode, stats, args.region);
     let mut terminal = ratatui::init();
     let result = app.run(&mut terminal);
     let _ = kitty::clear(&mut std::io::stdout());

@@ -9,6 +9,9 @@ use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Record {
+    /// Region quiz name, or empty for the whole world.
+    #[serde(default)]
+    pub region: String,
     /// Unix time the game ended.
     pub ended_at: u64,
     /// "countup" or "countdown".
@@ -63,11 +66,11 @@ impl Stats {
         std::fs::rename(&tmp, &path).map_err(|e| format!("cannot write {}: {e}", path.display()))
     }
 
-    /// Fastest completed game for a list of `total` countries.
-    pub fn best_time(&self, total: usize) -> Option<Duration> {
+    /// Fastest completed game for `region` ("" = world) with `total` countries.
+    pub fn best_time(&self, region: &str, total: usize) -> Option<Duration> {
         self.games
             .iter()
-            .filter(|g| g.outcome == "won" && g.total == total)
+            .filter(|g| g.outcome == "won" && g.region == region && g.total == total)
             .map(|g| Duration::from_secs(g.secs))
             .min()
     }
@@ -93,9 +96,18 @@ impl Stats {
         }
         let won = self.games.iter().filter(|g| g.outcome == "won").count();
         println!("Games played: {}   completed: {won}", self.games.len());
-        for total in [197, 196] {
-            if let Some(best) = self.best_time(total) {
-                println!("Best time ({total} countries): {}", format_time(best));
+        let mut quizzes: Vec<(&str, usize)> = self
+            .games
+            .iter()
+            .filter(|g| g.outcome == "won")
+            .map(|g| (g.region.as_str(), g.total))
+            .collect();
+        quizzes.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        quizzes.dedup();
+        for (region, total) in quizzes {
+            if let Some(best) = self.best_time(region, total) {
+                let name = quiz_name(region);
+                println!("Best time ({name}, {total} countries): {}", format_time(best));
             }
         }
 
@@ -119,8 +131,9 @@ impl Stats {
                 "count-up".to_string()
             };
             println!(
-                "  {}  {:>3}/{:<3}  {:>8}  {:<8}  {mode}",
+                "  {}  {:<13}  {:>3}/{:<3}  {:>8}  {:<8}  {mode}",
                 format_date(game.ended_at),
+                quiz_name(&game.region),
                 game.found,
                 game.total,
                 format_time(Duration::from_secs(game.secs)),
@@ -128,6 +141,10 @@ impl Stats {
             );
         }
     }
+}
+
+fn quiz_name(region: &str) -> &str {
+    if region.is_empty() { "World" } else { region }
 }
 
 /// Unix time -> "YYYY-MM-DD" (UTC).

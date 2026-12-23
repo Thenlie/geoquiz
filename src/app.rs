@@ -33,8 +33,13 @@ pub struct App {
     map: MapData,
     game: Game,
     stats: Stats,
-    /// Which countries are asked (false = Palestine in the 196 list).
+    /// Which countries are asked (false = outside the region quiz, or
+    /// Palestine in the 196 list).
     active: Vec<bool>,
+    /// Region quiz name, or empty for the whole world.
+    region: String,
+    /// Camera region to jump to once the map size is known.
+    pending_fit: Option<usize>,
     mode: TimerMode,
     view: View,
     viewport: Viewport,
@@ -73,16 +78,27 @@ pub fn country_colors(game: &Game) -> Vec<[u8; 3]> {
 }
 
 impl App {
-    pub fn new(countries: Vec<Country>, active: Vec<bool>, mode: TimerMode, stats: Stats) -> Self {
+    /// `region` is an index into `data::REGIONS` for a region quiz.
+    pub fn new(
+        countries: Vec<Country>,
+        active: Vec<bool>,
+        mode: TimerMode,
+        stats: Stats,
+        region: Option<usize>,
+    ) -> Self {
         let map = MapData::new(&countries);
         let game = Game::new(&countries, active.clone(), mode);
-        let best = stats.best_time(game.total);
+        let region = region.map_or("", |index| data::REGIONS[index]).to_string();
+        let best = stats.best_time(&region, game.total);
+        let pending_fit = map::region_index(&region);
         App {
             viewport: Viewport::world(&map),
             map,
             game,
             stats,
             active,
+            region,
+            pending_fit,
             mode,
             countries,
             view: View::Map,
@@ -105,6 +121,9 @@ impl App {
                 self.body = body;
                 self.map_dirty = true;
                 let (w, h) = self.map_pixels();
+                if w > 0 && h > 0 && let Some(index) = self.pending_fit.take() {
+                    self.viewport = Viewport::fit(&self.map, &map::REGIONS[index], w, h);
+                }
                 self.viewport.clamp(&self.map, w, h);
             }
             if self.map_dirty && self.view == View::Map {
@@ -265,7 +284,7 @@ impl App {
 
     fn new_game(&mut self) {
         self.game = Game::new(&self.countries, self.active.clone(), self.mode);
-        self.best = self.stats.best_time(self.game.total);
+        self.best = self.stats.best_time(&self.region, self.game.total);
         self.recorded = false;
         self.map_dirty = true;
     }
@@ -288,6 +307,7 @@ impl App {
             .map(|i| self.countries[i].code.clone())
             .collect();
         self.stats.games.push(Record {
+            region: self.region.clone(),
             ended_at: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_secs()),
@@ -373,6 +393,7 @@ impl App {
         let bold = Style::new().add_modifier(Modifier::BOLD);
         let mut spans = vec![
             Span::styled(" geoquiz ", bold),
+            Span::raw(self.region.as_str()),
             Span::styled(format!("  {}/{}", game.found_count, game.total), bold.fg(GREEN)),
         ];
         let time = match game.remaining() {
@@ -409,6 +430,9 @@ impl App {
                 .filter(|&i| game.active[i] && self.countries[i].region == region_index)
                 .collect();
             members.sort_by(|&a, &b| self.countries[a].name.cmp(&self.countries[b].name));
+            if members.is_empty() {
+                continue; // Region is not part of this quiz.
+            }
             let found = members.iter().filter(|&&i| game.found[i]).count();
             lines.push(Line::styled(
                 format!("{region} {found}/{}", members.len()),
