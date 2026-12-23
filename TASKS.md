@@ -186,9 +186,10 @@ Timer mode/duration, 196 vs 197 list.
 id: per-continent-quiz-modes
 title: Per-continent quiz modes
 priority: 4
-status: todo
+status: done
 tags: [game]
 created: 2026-12-23
+completed: 2026-12-23
 effort: m
 ---
 Later: quiz limited to one continent. Capitals/flags modes out of scope.
@@ -237,3 +238,15 @@ completed: 2026-12-23
 effort: s
 ---
 Help area lists each key with its region, e.g. '5 - North America', instead of '1-9 regions'.
+
+---
+id: map-wraps-around-the-date-line
+title: Map wraps around the date line
+priority: 2
+status: done
+tags: [map]
+created: 2026-12-23
+completed: 2026-12-23
+effort: s
+---
+Panning wraps horizontally so Oceania can show Samoa, Tonga and Kiribati next to Fiji.
