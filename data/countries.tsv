@@ -1,0 +1,197 @@
+DZA	Africa	Algeria
+AGO	Africa	Angola
+BEN	Africa	Benin
+BWA	Africa	Botswana
+BFA	Africa	Burkina Faso
+BDI	Africa	Burundi
+CMR	Africa	Cameroon
+CPV	Africa	Cape Verde	Cabo Verde
+CAF	Africa	Central African Republic	CAR
+TCD	Africa	Chad
+COM	Africa	Comoros
+COD	Africa	Democratic Republic of the Congo	DRC|DR Congo|Democratic Republic of Congo|Congo Kinshasa|Zaire
+DJI	Africa	Djibouti
+EGY	Africa	Egypt
+GNQ	Africa	Equatorial Guinea
+ERI	Africa	Eritrea
+SWZ	Africa	Eswatini	Swaziland
+ETH	Africa	Ethiopia
+GAB	Africa	Gabon
+GMB	Africa	Gambia	The Gambia
+GHA	Africa	Ghana
+GIN	Africa	Guinea
+GNB	Africa	Guinea-Bissau
+CIV	Africa	Ivory Coast	Côte d'Ivoire
+KEN	Africa	Kenya
+LSO	Africa	Lesotho
+LBR	Africa	Liberia
+LBY	Africa	Libya
+MDG	Africa	Madagascar
+MWI	Africa	Malawi
+MLI	Africa	Mali
+MRT	Africa	Mauritania
+MUS	Africa	Mauritius
+MAR	Africa	Morocco
+MOZ	Africa	Mozambique
+NAM	Africa	Namibia
+NER	Africa	Niger
+NGA	Africa	Nigeria
+COG	Africa	Republic of the Congo	Congo|Republic of Congo|Congo Brazzaville
+RWA	Africa	Rwanda
+STP	Africa	São Tomé and Príncipe	Sao Tome
+SEN	Africa	Senegal
+SYC	Africa	Seychelles
+SLE	Africa	Sierra Leone
+SOM	Africa	Somalia
+ZAF	Africa	South Africa
+SDS	Africa	South Sudan
+SDN	Africa	Sudan
+TZA	Africa	Tanzania
+TGO	Africa	Togo
+TUN	Africa	Tunisia
+UGA	Africa	Uganda
+ZMB	Africa	Zambia
+ZWE	Africa	Zimbabwe
+AFG	Asia	Afghanistan
+ARM	Asia	Armenia
+AZE	Asia	Azerbaijan
+BHR	Asia	Bahrain
+BGD	Asia	Bangladesh
+BTN	Asia	Bhutan
+BRN	Asia	Brunei	Brunei Darussalam
+KHM	Asia	Cambodia
+CHN	Asia	China
+GEO	Asia	Georgia
+IND	Asia	India
+IDN	Asia	Indonesia
+IRN	Asia	Iran
+IRQ	Asia	Iraq
+ISR	Asia	Israel
+JPN	Asia	Japan
+JOR	Asia	Jordan
+KAZ	Asia	Kazakhstan
+KWT	Asia	Kuwait
+KGZ	Asia	Kyrgyzstan
+LAO	Asia	Laos
+LBN	Asia	Lebanon
+MYS	Asia	Malaysia
+MDV	Asia	Maldives	The Maldives
+MNG	Asia	Mongolia
+MMR	Asia	Myanmar	Burma
+NPL	Asia	Nepal
+PRK	Asia	North Korea	DPRK
+OMN	Asia	Oman
+PAK	Asia	Pakistan
+PSX	Asia	Palestine
+PHL	Asia	Philippines	The Philippines
+QAT	Asia	Qatar
+SAU	Asia	Saudi Arabia
+SGP	Asia	Singapore
+KOR	Asia	South Korea	Republic of Korea|ROK
+LKA	Asia	Sri Lanka
+SYR	Asia	Syria
+TWN	Asia	Taiwan
+TJK	Asia	Tajikistan
+THA	Asia	Thailand
+TLS	Asia	Timor-Leste	East Timor
+TUR	Asia	Turkey	Türkiye
+TKM	Asia	Turkmenistan
+ARE	Asia	United Arab Emirates	UAE|Emirates
+UZB	Asia	Uzbekistan
+VNM	Asia	Vietnam
+YEM	Asia	Yemen
+ALB	Europe	Albania
+AND	Europe	Andorra
+AUT	Europe	Austria
+BLR	Europe	Belarus
+BEL	Europe	Belgium
+BIH	Europe	Bosnia and Herzegovina	Bosnia
+BGR	Europe	Bulgaria
+HRV	Europe	Croatia
+CYP	Europe	Cyprus
+CZE	Europe	Czechia	Czech Republic
+DNK	Europe	Denmark
+EST	Europe	Estonia
+FIN	Europe	Finland
+FRA	Europe	France
+DEU	Europe	Germany
+GRC	Europe	Greece
+HUN	Europe	Hungary
+ISL	Europe	Iceland
+IRL	Europe	Ireland
+ITA	Europe	Italy
+KOS	Europe	Kosovo
+LVA	Europe	Latvia
+LIE	Europe	Liechtenstein
+LTU	Europe	Lithuania
+LUX	Europe	Luxembourg
+MLT	Europe	Malta
+MDA	Europe	Moldova
+MCO	Europe	Monaco
+MNE	Europe	Montenegro
+NLD	Europe	Netherlands	The Netherlands|Holland
+MKD	Europe	North Macedonia	Macedonia
+NOR	Europe	Norway
+POL	Europe	Poland
+PRT	Europe	Portugal
+ROU	Europe	Romania
+RUS	Europe	Russia	Russian Federation
+SMR	Europe	San Marino
+SRB	Europe	Serbia
+SVK	Europe	Slovakia
+SVN	Europe	Slovenia
+ESP	Europe	Spain
+SWE	Europe	Sweden
+CHE	Europe	Switzerland
+UKR	Europe	Ukraine
+GBR	Europe	United Kingdom	UK|Great Britain|Britain
+VAT	Europe	Vatican City	Vatican|Holy See
+ATG	North America	Antigua and Barbuda	Antigua
+BHS	North America	Bahamas	The Bahamas
+BRB	North America	Barbados
+BLZ	North America	Belize
+CAN	North America	Canada
+CRI	North America	Costa Rica
+CUB	North America	Cuba
+DMA	North America	Dominica
+DOM	North America	Dominican Republic
+SLV	North America	El Salvador
+GRD	North America	Grenada
+GTM	North America	Guatemala
+HTI	North America	Haiti
+HND	North America	Honduras
+JAM	North America	Jamaica
+MEX	North America	Mexico
+NIC	North America	Nicaragua
+PAN	North America	Panama
+KNA	North America	Saint Kitts and Nevis	St Kitts and Nevis|Saint Kitts|St Kitts
+LCA	North America	Saint Lucia	St Lucia
+VCT	North America	Saint Vincent and the Grenadines	St Vincent and the Grenadines|Saint Vincent|St Vincent
+TTO	North America	Trinidad and Tobago	Trinidad
+USA	North America	United States	USA|US|United States of America|America
+AUS	Oceania	Australia
+FJI	Oceania	Fiji
+KIR	Oceania	Kiribati
+MHL	Oceania	Marshall Islands
+FSM	Oceania	Micronesia	Federated States of Micronesia
+NRU	Oceania	Nauru
+NZL	Oceania	New Zealand
+PLW	Oceania	Palau
+PNG	Oceania	Papua New Guinea	PNG
+WSM	Oceania	Samoa
+SLB	Oceania	Solomon Islands
+TON	Oceania	Tonga
+TUV	Oceania	Tuvalu
+VUT	Oceania	Vanuatu
+ARG	South America	Argentina
+BOL	South America	Bolivia
+BRA	South America	Brazil
+CHL	South America	Chile
+COL	South America	Colombia
+ECU	South America	Ecuador
+GUY	South America	Guyana
+PRY	South America	Paraguay
+PER	South America	Peru
+SUR	South America	Suriname
+URY	South America	Uruguay
+VEN	South America	Venezuela
