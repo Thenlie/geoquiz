@@ -2,12 +2,15 @@
 
 use crate::data::{self, Country};
 use crate::game::{Game, Outcome, TimerMode, format_time};
-use crate::map::{self, MapData, RenderOptions, Viewport};
+use crate::map::{self, HitMap, MapData, RenderOptions, Viewport};
+use crate::mouse;
 use crate::stats::{Record, Stats};
 use crate::kitty;
 use ratatui::DefaultTerminal;
 use ratatui::Frame;
-use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
+use ratatui::crossterm::event::{
+    self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEvent,
+};
 use ratatui::crossterm::terminal::window_size;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -48,6 +51,14 @@ pub struct App {
     /// Size of one cell in pixels.
     cell: (usize, usize),
     map_dirty: bool,
+    /// True if the terminal reports mouse positions in pixels, not cells.
+    pixel_mouse: bool,
+    /// Last mouse position reported (column, row; pixels if `pixel_mouse`).
+    mouse: Option<(u16, u16)>,
+    /// Which country is at each pixel of the map on screen.
+    hits: Option<HitMap>,
+    /// Country whose name is shown for the mouse position.
+    hover: Option<usize>,
     confirm_give_up: bool,
     /// Best time before this game started.
     best: Option<Duration>,
@@ -105,6 +116,10 @@ impl App {
             body: Rect::default(),
             cell: (10, 20),
             map_dirty: true,
+            pixel_mouse: false,
+            mouse: None,
+            hits: None,
+            hover: None,
             confirm_give_up: false,
             best,
             recorded: false,
@@ -114,6 +129,7 @@ impl App {
 
     pub fn run(&mut self, terminal: &mut DefaultTerminal) -> io::Result<()> {
         self.update_cell_size();
+        self.pixel_mouse = mouse::enable(&mut stdout())?;
         loop {
             let mut body = Rect::default();
             terminal.draw(|frame| body = self.draw(frame))?;
@@ -173,17 +189,11 @@ impl App {
         )
     }
 
-    fn draw_map(&self) -> io::Result<()> {
-        let (w, h) = self.map_pixels();
-        if w == 0 || h == 0 {
+    fn draw_map(&mut self) -> io::Result<()> {
+        let Some(rgb) = self.render_map() else {
             return Ok(());
-        }
-        let options = RenderOptions {
-            thick_borders: self.cell.1 >= 30,
-            marker_radius: (self.cell.1 as f32 * 0.26).max(3.0),
         };
-        let colors = country_colors(&self.game);
-        let rgb = map::render(&self.map, &self.viewport, w, h, &colors, &options);
+        let (w, h) = self.map_pixels();
         kitty::draw(
             &mut stdout(),
             &rgb,
@@ -196,10 +206,36 @@ impl App {
         )
     }
 
+    /// Render the map image and refresh the mouse hit map. Returns None if
+    /// there is no room for a map.
+    fn render_map(&mut self) -> Option<Vec<u8>> {
+        let (w, h) = self.map_pixels();
+        if w == 0 || h == 0 {
+            self.hits = None;
+            self.hover = None;
+            return None;
+        }
+        let options = RenderOptions {
+            thick_borders: self.cell.1 >= 30,
+            marker_radius: (self.cell.1 as f32 * 0.26).max(3.0),
+        };
+        let colors = country_colors(&self.game);
+        let rendered = map::render(&self.map, &self.viewport, w, h, &colors, &options);
+        self.hits = Some(rendered.hits);
+        // The map moved or changed under a mouse that may be standing still.
+        self.update_hover();
+        Some(rendered.rgb)
+    }
+
     /// Handle one terminal event. Returns true to quit.
     fn on_event(&mut self, event: Event) -> bool {
         match event {
             Event::Key(key) if key.kind == KeyEventKind::Press => self.on_key(key),
+            Event::Mouse(MouseEvent { column, row, .. }) => {
+                self.mouse = Some((column, row));
+                self.update_hover();
+                false
+            }
             Event::Resize(..) => {
                 self.update_cell_size();
                 self.map_dirty = true;
@@ -220,6 +256,7 @@ impl App {
             KeyCode::Tab => {
                 if self.view == View::Map {
                     self.view = View::List;
+                    self.hover = None;
                     let _ = kitty::clear(&mut stdout());
                 } else {
                     self.view = View::Map;
@@ -276,6 +313,37 @@ impl App {
             _ => {}
         }
         false
+    }
+
+    /// Work out which country name, if any, to show for the mouse position:
+    /// guessed countries always, missed ones once the game is over, and
+    /// never a country that is still to be guessed.
+    fn update_hover(&mut self) {
+        self.hover = None;
+        if self.view != View::Map {
+            return;
+        }
+        let (Some((column, row)), Some(hits)) = (self.mouse, &self.hits) else {
+            return;
+        };
+        let (cell_w, cell_h) = self.cell;
+        let (column, row) = (column as usize, row as usize);
+        let (left, top) = (self.body.x as usize, self.body.y as usize);
+        // Position in map pixels. Cell reports point at the cell's centre.
+        let (x, y) = if self.pixel_mouse {
+            (column.checked_sub(left * cell_w), row.checked_sub(top * cell_h))
+        } else {
+            (
+                column.checked_sub(left).map(|c| c * cell_w + cell_w / 2),
+                row.checked_sub(top).map(|r| r * cell_h + cell_h / 2),
+            )
+        };
+        let (Some(x), Some(y)) = (x, y) else {
+            return;
+        };
+        self.hover = hits.country_at(x, y).filter(|&i| {
+            self.game.active[i] && (self.game.found[i] || self.game.is_over())
+        });
     }
 
     fn pan(&mut self, dx: f32, dy: f32) {
@@ -420,6 +488,13 @@ impl App {
                 Style::new().fg(DIM),
             ));
         }
+        if let Some(index) = self.hover {
+            let color = if game.found[index] { GREEN } else { RED };
+            spans.push(Span::styled(
+                format!("   ● {}", self.countries[index].name),
+                bold.fg(color),
+            ));
+        }
         Line::from(spans)
     }
 
@@ -468,5 +543,104 @@ impl App {
             let rect = Rect::new(x, area.y, width, chunk.len() as u16);
             frame.render_widget(Paragraph::new(chunk.to_vec()), rect);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// App with a 180x46-cell map (10x20 px cells) below a one-row header.
+    fn app(region: Option<usize>) -> App {
+        let countries = data::load();
+        let active = vec![true; countries.len()];
+        let mut app = App::new(countries, active, TimerMode::CountUp, Stats::default(), region);
+        app.body = Rect::new(0, 1, 180, 46);
+        app.cell = (10, 20);
+        app.render_map();
+        app
+    }
+
+    fn hover_name(app: &mut App, column: u16, row: u16) -> Option<String> {
+        app.mouse = Some((column, row));
+        app.update_hover();
+        app.hover.map(|i| app.countries[i].name.clone())
+    }
+
+    fn type_text(app: &mut App, text: &str) {
+        for ch in text.chars() {
+            app.game.push_char(ch, &app.countries);
+        }
+        app.render_map();
+    }
+
+    // Cells in the whole-world view: Paris, Madrid, mid-Atlantic.
+    const FRANCE: (u16, u16) = (91, 17);
+    const SPAIN: (u16, u16) = (88, 19);
+    const OCEAN: (u16, u16) = (60, 19);
+
+    #[test]
+    fn hover_shows_only_guessed_countries_during_play() {
+        let mut app = app(None);
+        assert_eq!(hover_name(&mut app, FRANCE.0, FRANCE.1), None);
+        type_text(&mut app, "france");
+        assert_eq!(hover_name(&mut app, FRANCE.0, FRANCE.1).as_deref(), Some("France"));
+        assert_eq!(hover_name(&mut app, SPAIN.0, SPAIN.1), None);
+        assert_eq!(hover_name(&mut app, OCEAN.0, OCEAN.1), None);
+    }
+
+    #[test]
+    fn hover_updates_when_country_is_guessed_under_still_mouse() {
+        let mut app = app(None);
+        app.mouse = Some(FRANCE);
+        type_text(&mut app, "france");
+        assert_eq!(app.hover.map(|i| app.countries[i].code.as_str()), Some("FRA"));
+    }
+
+    #[test]
+    fn hover_shows_missed_countries_after_game_over() {
+        let mut app = app(None);
+        type_text(&mut app, "france");
+        app.game.give_up();
+        app.render_map();
+        assert_eq!(hover_name(&mut app, SPAIN.0, SPAIN.1).as_deref(), Some("Spain"));
+        assert_eq!(hover_name(&mut app, FRANCE.0, FRANCE.1).as_deref(), Some("France"));
+        assert_eq!(hover_name(&mut app, OCEAN.0, OCEAN.1), None);
+    }
+
+    #[test]
+    fn hover_uses_pixel_positions_when_available() {
+        let mut app = app(None);
+        app.pixel_mouse = true;
+        type_text(&mut app, "france");
+        // Same spots as the cell tests, in pixels (cell centre).
+        assert_eq!(hover_name(&mut app, 915, 350).as_deref(), Some("France"));
+        assert_eq!(hover_name(&mut app, 885, 390), None);
+        // Header row is above the map.
+        assert_eq!(hover_name(&mut app, 915, 5), None);
+    }
+
+    #[test]
+    fn hover_ignores_countries_outside_region_quiz() {
+        let europe = data::REGIONS.iter().position(|r| *r == "Europe");
+        let countries = data::load();
+        let active = countries.iter().map(|c| Some(c.region) == europe).collect();
+        let mut app = App::new(countries, active, TimerMode::CountUp, Stats::default(), europe);
+        app.body = Rect::new(0, 1, 180, 46);
+        app.cell = (10, 20);
+        app.viewport = Viewport::world(&app.map);
+        app.game.give_up();
+        app.render_map();
+        assert_eq!(hover_name(&mut app, SPAIN.0, SPAIN.1).as_deref(), Some("Spain"));
+        // Brazil is drawn but is not part of a Europe quiz.
+        assert_eq!(hover_name(&mut app, 65, 30), None);
+    }
+
+    #[test]
+    fn hover_is_off_in_list_view() {
+        let mut app = app(None);
+        type_text(&mut app, "france");
+        app.view = View::List;
+        assert_eq!(hover_name(&mut app, FRANCE.0, FRANCE.1), None);
     }
 }

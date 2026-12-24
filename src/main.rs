@@ -3,6 +3,7 @@ mod data;
 mod game;
 mod kitty;
 mod map;
+mod mouse;
 mod png;
 mod stats;
 
@@ -35,6 +36,8 @@ Keys:
   arrows, + and -        pan and zoom
   1-9                    world, Europe, Africa, Asia, North America,
                          South America, Oceania, Caribbean, Middle East
+  mouse hover            show the name of a guessed country (and of missed
+                         countries once the game is over)
   Esc Esc                give up and show missed countries in red
   Ctrl-C                 quit
 
@@ -161,7 +164,7 @@ fn snapshot(args: &Args, path: &str, countries: &[data::Country], active: Vec<bo
         marker_radius: 5.2,
     };
     let started = std::time::Instant::now();
-    let rgb = map::render(&map_data, &view, w, h, &app::country_colors(&game), &options);
+    let rgb = map::render(&map_data, &view, w, h, &app::country_colors(&game), &options).rgb;
     let took = started.elapsed();
     png::write_rgb(path, &rgb, w, h).map_err(|e| format!("cannot write {path}: {e}"))?;
     println!("rendered {w}x{h} in {took:.1?} -> {path}");
@@ -197,7 +200,14 @@ fn run() -> Result<(), String> {
 
     let mut app = app::App::new(countries, active, args.mode, stats, args.region);
     let mut terminal = ratatui::init();
+    // ratatui restores the screen on panic; mouse reporting must go off too.
+    let restore_screen = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let _ = mouse::disable(&mut std::io::stdout());
+        restore_screen(info);
+    }));
     let result = app.run(&mut terminal);
+    let _ = mouse::disable(&mut std::io::stdout());
     let _ = kitty::clear(&mut std::io::stdout());
     ratatui::restore();
     result.map_err(|e| e.to_string())

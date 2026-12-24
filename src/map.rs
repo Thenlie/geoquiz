@@ -220,6 +220,47 @@ pub struct RenderOptions {
     pub marker_radius: f32,
 }
 
+/// Which country is drawn at each pixel of a rendered map, for mouse hover.
+pub struct HitMap {
+    /// 0 = ocean, n = country n-1.
+    ids: Vec<u8>,
+    w: usize,
+    h: usize,
+    /// Centre x, centre y and country of each marker drawn.
+    markers: Vec<(f32, f32, usize)>,
+    marker_radius: f32,
+}
+
+impl HitMap {
+    /// Country under pixel (`x`, `y`), if any. Markers win over land.
+    pub fn country_at(&self, x: usize, y: usize) -> Option<usize> {
+        if x >= self.w || y >= self.h {
+            return None;
+        }
+        let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+        let reach = (self.marker_radius + 1.0) * (self.marker_radius + 1.0);
+        let nearest = self
+            .markers
+            .iter()
+            .map(|&(mx, my, country)| ((mx - px) * (mx - px) + (my - py) * (my - py), country))
+            .filter(|&(distance, _)| distance <= reach)
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, country)) = nearest {
+            return Some(country);
+        }
+        match self.ids[y * self.w + x] {
+            0 => None,
+            id => Some(id as usize - 1),
+        }
+    }
+}
+
+pub struct Rendered {
+    /// `w` x `h` RGB pixels.
+    pub rgb: Vec<u8>,
+    pub hits: HitMap,
+}
+
 /// Render the map to a `w` x `h` RGB image. `colors[i]` is the fill colour of
 /// country `i`.
 pub fn render(
@@ -229,10 +270,8 @@ pub fn render(
     h: usize,
     colors: &[[u8; 3]],
     options: &RenderOptions,
-) -> Vec<u8> {
-    if w == 0 || h == 0 {
-        return Vec::new();
-    }
+) -> Rendered {
+    assert!(w > 0 && h > 0, "map image must not be empty");
     let scale = map.base_scale(w, h) * view.zoom;
     let off_x = w as f32 / 2.0 - view.cx * scale;
     let off_y = h as f32 / 2.0 - view.cy * scale;
@@ -296,6 +335,7 @@ pub fn render(
     }
 
     // Pass 3: markers for countries too small to see at this zoom.
+    let mut markers = Vec::new();
     let r = options.marker_radius;
     let marker_area = std::f32::consts::PI * r * r;
     for (i, &(lx, ly)) in map.labels.iter().enumerate() {
@@ -306,10 +346,22 @@ pub fn render(
         let cy = ly * scale + off_y;
         let color = if colors[i] == HIDDEN { HIDDEN_MARKER } else { colors[i] };
         for &wrap in wraps {
-            draw_marker(&mut rgb, w, h, lx * scale + off_x + wrap, cy, r, color);
+            let cx = lx * scale + off_x + wrap;
+            if draw_marker(&mut rgb, w, h, cx, cy, r, color) {
+                markers.push((cx, cy, i));
+            }
         }
     }
-    rgb
+    Rendered {
+        rgb,
+        hits: HitMap {
+            ids,
+            w,
+            h,
+            markers,
+            marker_radius: r,
+        },
+    }
 }
 
 /// Even-odd scanline fill of one polygon (with holes) into the id buffer.
@@ -368,9 +420,18 @@ fn fill_shape(
     }
 }
 
-fn draw_marker(rgb: &mut [u8], w: usize, h: usize, cx: f32, cy: f32, r: f32, color: [u8; 3]) {
+/// Draw a marker circle. Returns false if it lies wholly outside the image.
+fn draw_marker(
+    rgb: &mut [u8],
+    w: usize,
+    h: usize,
+    cx: f32,
+    cy: f32,
+    r: f32,
+    color: [u8; 3],
+) -> bool {
     if cx < -r || cy < -r || cx > w as f32 + r || cy > h as f32 + r {
-        return;
+        return false;
     }
     let outline = (r * 0.3).max(1.0);
     let inner = (r - outline) * (r - outline);
@@ -390,5 +451,48 @@ fn draw_marker(rgb: &mut [u8], w: usize, h: usize, cx: f32, cy: f32, r: f32, col
             let i = (y * w + x) * 3;
             rgb[i..i + 3].copy_from_slice(&c);
         }
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data;
+
+    /// Pixel of a lon/lat point in a whole-world render.
+    fn pixel(map: &MapData, view: &Viewport, w: usize, h: usize, lon: f32, lat: f32) -> (usize, usize) {
+        let scale = map.base_scale(w, h) * view.zoom;
+        let (x, y) = project(lon, lat);
+        (
+            ((x - view.cx) * scale + w as f32 / 2.0) as usize,
+            ((y - view.cy) * scale + h as f32 / 2.0) as usize,
+        )
+    }
+
+    #[test]
+    fn hit_map_finds_countries_and_markers() {
+        let countries = data::load();
+        let map = MapData::new(&countries);
+        let (w, h) = (1800, 900);
+        let view = Viewport::world(&map);
+        let colors = vec![HIDDEN; countries.len()];
+        let options = RenderOptions {
+            thick_borders: false,
+            marker_radius: 5.0,
+        };
+        let rendered = render(&map, &view, w, h, &colors, &options);
+        let code_at = |lon: f32, lat: f32| {
+            let (x, y) = pixel(&map, &view, w, h, lon, lat);
+            rendered.hits.country_at(x, y).map(|i| countries[i].code.as_str())
+        };
+        assert_eq!(code_at(2.5, 46.5), Some("FRA"));
+        assert_eq!(code_at(-100.0, 40.0), Some("USA"));
+        assert_eq!(code_at(-40.0, 73.0), Some("DNK")); // Greenland fills with its owner
+        assert_eq!(code_at(-30.0, 30.0), None); // mid-Atlantic
+        // Tuvalu is far too small to fill a pixel; its marker must answer.
+        let tuvalu = countries.iter().find(|c| c.code == "TUV").unwrap();
+        assert_eq!(code_at(tuvalu.label.0, tuvalu.label.1), Some("TUV"));
+        assert_eq!(rendered.hits.country_at(w, h), None); // outside the image
     }
 }
