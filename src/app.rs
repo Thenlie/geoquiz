@@ -238,6 +238,8 @@ impl App {
                 self.viewport.zoom_by(1.0 / 1.5, &self.map, w, h);
                 self.map_dirty = true;
             }
+            // Region shortcuts are off in a region quiz; digits do nothing there.
+            KeyCode::Char('0'..='9') if !self.region.is_empty() => {}
             KeyCode::Char(digit @ '0'..='9') => {
                 // 1-9 pick a region; 0 is the world, same as 1.
                 let index = (digit as usize - '0' as usize).saturating_sub(1);
@@ -334,7 +336,8 @@ impl App {
             Constraint::Min(1),
             Constraint::Length(1),
             Constraint::Length(1),
-            Constraint::Length(1),
+            // Region key legend; not shown in a region quiz.
+            Constraint::Length(if self.region.is_empty() { 1 } else { 0 }),
         ])
         .areas(frame.area());
 
@@ -376,7 +379,7 @@ impl App {
             " Tab map · Esc give up · Ctrl-C quit"
         };
         frame.render_widget(Paragraph::new(Span::styled(keys, dim)), help);
-        if self.view == View::Map {
+        if self.view == View::Map && self.region.is_empty() {
             let regions: Vec<String> = map::REGIONS
                 .iter()
                 .enumerate()
