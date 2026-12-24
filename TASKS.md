@@ -262,3 +262,26 @@ completed: 2026-12-24
 effort: s
 ---
 With --region, hide the region key legend and make number keys do nothing. Pan and zoom still work.
+
+---
+id: show-country-name-on-mouse-hover
+title: Show country name on mouse hover
+priority: 2
+status: done
+tags: [ui]
+created: 2026-12-24
+completed: 2026-12-24
+effort: m
+---
+Hovering a guessed country shows its name. After the game ends, hovering a missed (red) country shows its name too. Unguessed countries show nothing while the game is active.
+
+---
+id: verify-mouse-hover-in-ghostty-or-kitty
+title: Verify mouse hover in Ghostty or kitty
+priority: 1
+status: todo
+tags: [ui]
+created: 2026-12-24
+effort: s
+---
+Hover checked only with unit tests and scripted cell-precision mouse events. Pixel-precise mode (SGR 1016) and its detection have not run in a real terminal. Check: name follows the mouse, tiny markers respond, no stray characters appear in the answer box at startup.
