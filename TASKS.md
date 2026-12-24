@@ -250,3 +250,15 @@ completed: 2026-12-23
 effort: s
 ---
 Panning wraps horizontally so Oceania can show Samoa, Tonga and Kiribati next to Fiji.
+
+---
+id: disable-region-number-keys-in-region
+title: Disable region number keys in region quiz
+priority: 2
+status: done
+tags: [ui]
+created: 2026-12-24
+completed: 2026-12-24
+effort: s
+---
+With --region, hide the region key legend and make number keys do nothing. Pan and zoom still work.
